@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import edu.khokhlovvaleriy.appdummy.AppDummyApplication
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
 import edu.khokhlovvaleriy.appdummy.data.repository.LibrosRepository
+import edu.khokhlovvaleriy.appdummy.data.repository.ResultadoSincronizacion
+import edu.khokhlovvaleriy.appdummy.utils.ObservadorConectividad
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -33,7 +35,8 @@ sealed class LibrosEvento {
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class LibrosViewModel(
-    private val repository: LibrosRepository
+    private val repository: LibrosRepository,
+    observadorConectividad: ObservadorConectividad
 ) : ViewModel() {
 
     private val _busqueda = MutableStateFlow("")
@@ -48,6 +51,15 @@ class LibrosViewModel(
 
     private val _eventos = MutableSharedFlow<LibrosEvento>(replay = 0, extraBufferCapacity = 1)
     val eventos: SharedFlow<LibrosEvento> = _eventos.asSharedFlow()
+
+    private val _estaSincronizando = MutableStateFlow(false)
+    val estaSincronizando: StateFlow<Boolean> = _estaSincronizando.asStateFlow()
+
+    val hayConexion: StateFlow<Boolean> = observadorConectividad.hayConexion
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    val ultimaSincronizacion: StateFlow<Long?> = repository.observarUltimaSincronizacion()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val uiState: StateFlow<LibrosUiState> = combine<List<Libro>, String, LibrosUiState>(
         _busqueda
@@ -70,7 +82,10 @@ class LibrosViewModel(
         )
 
     init {
-        viewModelScope.launch { repository.insertarEjemplos() }
+        viewModelScope.launch {
+            repository.insertarEjemplos()
+            sincronizar(forzar = false)
+        }
     }
 
     fun actualizarBusqueda(texto: String) {
@@ -105,13 +120,48 @@ class LibrosViewModel(
         }
     }
 
+    fun sincronizar(forzar: Boolean = true) {
+        if (_estaSincronizando.value) return
+
+        viewModelScope.launch {
+            if (!hayConexion.value) {
+                if (forzar) {
+                    _eventos.emit(
+                        LibrosEvento.MostrarSnackbar("Sin conexión: se muestran los datos guardados.")
+                    )
+                }
+                return@launch
+            }
+
+            _estaSincronizando.value = true
+            try {
+                val resultado = repository.sincronizarBiblioteca(forzar)
+                if (forzar || resultado.comprobados > 0 || resultado.haFallado) {
+                    _eventos.emit(LibrosEvento.MostrarSnackbar(mensajeDe(resultado)))
+                }
+            } finally {
+                _estaSincronizando.value = false
+            }
+        }
+    }
+
+    private fun mensajeDe(resultado: ResultadoSincronizacion): String = when {
+        resultado.haFallado -> resultado.error ?: "No se ha podido sincronizar."
+        resultado.comprobados == 0 -> "La biblioteca ya está actualizada."
+        resultado.actualizados == 0 -> "Comprobados ${resultado.comprobados} libros, sin cambios."
+        else -> "Actualizados ${resultado.actualizados} de ${resultado.comprobados} libros."
+    }
+
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(
                     this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
                 ) as AppDummyApplication
-                LibrosViewModel(repository = app.container.librosRepository)
+                LibrosViewModel(
+                    repository = app.container.librosRepository,
+                    observadorConectividad = app.container.observadorConectividad
+                )
             }
         }
     }
