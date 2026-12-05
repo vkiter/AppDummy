@@ -1,16 +1,18 @@
 package edu.khokhlovvaleriy.appdummy.data.repository
 
 import edu.khokhlovvaleriy.appdummy.data.datasource.local.LocalDataSource
+import edu.khokhlovvaleriy.appdummy.data.datasource.remote.RemoteDataSource
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
 import kotlinx.coroutines.flow.Flow
+import retrofit2.HttpException
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
-// ─── data/repository/LibrosRepository.kt ───
-// Room es la única fuente de verdad: la UI siempre lee de Room.
 class LibrosRepository(
-    private val localDataSource: LocalDataSource
+    private val localDataSource: LocalDataSource,
+    private val remoteDataSource: RemoteDataSource
 ) {
 
-    // ─── Lectura local (la UI siempre observa Room) ───
     fun observarLibros(): Flow<List<Libro>> = localDataSource.observarTodos()
     fun observarFavoritos(): Flow<List<Libro>> = localDataSource.observarFavoritos()
     fun observarPorTitulo(texto: String): Flow<List<Libro>> =
@@ -18,21 +20,44 @@ class LibrosRepository(
     fun observarPorId(id: String): Flow<Libro?> = localDataSource.observarPorId(id)
     fun observarAutores(): Flow<List<String>> = localDataSource.observarAutores()
 
-    // ─── Escritura local ───
     suspend fun toggleFavorito(id: String) = localDataSource.toggleFavorito(id)
     suspend fun toggleLeido(id: String) = localDataSource.toggleLeido(id)
 
-    // Si el libro ya estaba guardado, conserva su favorito y su leído
     suspend fun guardarLibro(libro: Libro) =
         localDataSource.upsertConservandoFavorito(listOf(libro))
 
-    // Carga los libros de ejemplo la primera vez (los que ya existen se ignoran)
     suspend fun insertarEjemplos() {
         localDataSource.insertarIgnorando(librosEjemplo)
     }
 
+    suspend fun buscarEnApiPorTitulo(titulo: String): Result<List<Libro>> =
+        ejecutarPeticion { remoteDataSource.buscarPorTitulo(titulo) }
+
+    suspend fun buscarEnApiPorIsbn(isbn: String): Result<Libro?> =
+        ejecutarPeticion { remoteDataSource.buscarPorIsbn(isbn) }
+
+    private suspend fun <T> ejecutarPeticion(bloque: suspend () -> T): Result<T> =
+        try {
+            Result.success(bloque())
+        } catch (e: IOException) {
+            Result.failure(Exception("Sin conexión a internet. Comprueba la red."))
+        } catch (e: HttpException) {
+            Result.failure(Exception(mensajeDeError(e.code())))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(Exception("Error inesperado: ${e.message}"))
+        }
+
+    private fun mensajeDeError(codigo: Int): String = when (codigo) {
+        403 -> "Acceso denegado por Open Library (403)."
+        404 -> "No se ha encontrado en Open Library (404)."
+        429 -> "Demasiadas peticiones. Espera unos segundos (429)."
+        in 500..599 -> "Error del servidor de Open Library ($codigo)."
+        else -> "Error HTTP $codigo"
+    }
+
     companion object {
-        // Libros de ejemplo que se cargan la primera vez
         private val librosEjemplo = listOf(
             Libro(
                 id = "ejemplo-1",

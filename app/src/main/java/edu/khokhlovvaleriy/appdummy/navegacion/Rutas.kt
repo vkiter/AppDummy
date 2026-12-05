@@ -2,7 +2,6 @@ package edu.khokhlovvaleriy.appdummy.navegacion
 
 import kotlinx.serialization.Serializable
 
-// ─── navegacion/Rutas.kt ───
 @Serializable
 data object Inicio
 
@@ -10,10 +9,13 @@ data object Inicio
 data object Listado
 
 @Serializable
-data class Detalle(val id: String)   // v3: el id de Room es un String
+data class Detalle(val id: String)
 
 @Serializable
 data object Favoritos
 
 @Serializable
 data object Permisos
+
+@Serializable
+data object NuevoLibro

@@ -1,5 +1,6 @@
 package edu.khokhlovvaleriy.appdummy.data.datasource.remote
 
+import edu.khokhlovvaleriy.appdummy.data.datasource.remote.dto.BusquedaResponseDto
 import retrofit2.http.GET
 import retrofit2.http.Query
 

@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 fun PantallaListado(
     onNavegaADetalle: (String) -> Unit,
     onAbrirPermisos: () -> Unit,
+    onNavegaANuevoLibro: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibrosViewModel = viewModel(factory = LibrosViewModel.Factory)
 ) {
@@ -61,6 +62,11 @@ fun PantallaListado(
                     }
                 }
             )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onNavegaANuevoLibro) {
+                Icon(Icons.Default.Add, contentDescription = "Añadir libro")
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->

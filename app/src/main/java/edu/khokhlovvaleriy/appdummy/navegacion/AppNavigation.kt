@@ -19,24 +19,20 @@ import edu.khokhlovvaleriy.appdummy.screens.PantallaGestionPermisos
 import edu.khokhlovvaleriy.appdummy.screens.detalle.PantallaDetalle
 import edu.khokhlovvaleriy.appdummy.screens.favoritos.PantallaFavoritos
 import edu.khokhlovvaleriy.appdummy.screens.listado.PantallaListado
+import edu.khokhlovvaleriy.appdummy.screens.nuevo.PantallaNuevoLibro
 
-// ─── navegacion/AppNavigation.kt ───
-// ÚNICO composable que conoce el NavController.
 @Composable
 fun AppNavigation(
     navController: NavHostController = rememberNavController()
 ) {
-    // Destino actual, leído del back stack (se recompone al navegar)
     val entradaActual by navController.currentBackStackEntryAsState()
     val destinoActual = entradaActual?.destination
 
-    // La barra inferior solo se muestra en Catálogo y Favoritos
     val mostrarBarra = itemsNavegacionPrincipal.any { item ->
         destinoActual?.hierarchy?.any { it.hasRoute(item.ruta::class) } == true
     }
 
     Scaffold(
-        // Cada pantalla tiene su propio Scaffold y gestiona sus márgenes del sistema
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (mostrarBarra) {
@@ -44,12 +40,8 @@ fun AppNavigation(
                     destinoActual = destinoActual,
                     onSeleccionar = { ruta ->
                         navController.navigate(ruta) {
-                            // Vuelve al Listado (raíz de la pila) sin acumular pestañas
-                            // y guarda el estado (scroll, ViewModel) de la pestaña que se deja
                             popUpTo<Listado> { saveState = true }
-                            // No apila dos copias del mismo destino
                             launchSingleTop = true
-                            // Recupera el estado guardado de la pestaña a la que se vuelve
                             restoreState = true
                         }
                     }
@@ -68,7 +60,6 @@ fun AppNavigation(
                 PantallaBienvenida(
                     onEntrar = {
                         navController.navigate(Listado) {
-                            // Elimina la bienvenida de la pila: Atrás en el Listado cierra la app
                             popUpTo<Inicio> { inclusive = true }
                         }
                     }
@@ -78,12 +69,12 @@ fun AppNavigation(
             composable<Listado> {
                 PantallaListado(
                     onNavegaADetalle = { id -> navController.navigate(Detalle(id = id)) },
-                    onAbrirPermisos = { navController.navigate(Permisos) }
+                    onAbrirPermisos = { navController.navigate(Permisos) },
+                    onNavegaANuevoLibro = { navController.navigate(NuevoLibro) }
                 )
             }
 
             composable<Detalle> {
-                // El id lo lee DetalleViewModel desde el SavedStateHandle
                 PantallaDetalle(onVolver = { navController.navigateUp() })
             }
 
@@ -95,6 +86,13 @@ fun AppNavigation(
 
             composable<Permisos> {
                 PantallaGestionPermisos(onVolver = { navController.navigateUp() })
+            }
+
+            composable<NuevoLibro> {
+                PantallaNuevoLibro(
+                    onGuardado = { navController.navigateUp() },
+                    onCancelar = { navController.navigateUp() }
+                )
             }
         }
     }
