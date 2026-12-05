@@ -1,0 +1,29 @@
+package edu.khokhlovvaleriy.appdummy.data.datasource.local
+
+import androidx.room.TypeConverter
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import java.util.Date
+
+// ─── data/datasource/local/Converters.kt ───
+// Room solo sabe guardar tipos simples (números, texto...).
+// Un @TypeConverter le enseña a guardar otros tipos convirtiéndolos.
+class Converters {
+
+    // List<String> ↔ String (se guarda como texto JSON)
+    @TypeConverter
+    fun listaAJson(valor: List<String>): String = Gson().toJson(valor)
+
+    @TypeConverter
+    fun jsonALista(valor: String): List<String> {
+        val tipo = object : TypeToken<List<String>>() {}.type
+        return Gson().fromJson(valor, tipo)
+    }
+
+    // Date ↔ Long (milisegundos)
+    @TypeConverter
+    fun fechaALong(fecha: Date?): Long? = fecha?.time
+
+    @TypeConverter
+    fun longAFecha(valor: Long?): Date? = valor?.let { Date(it) }
+}
