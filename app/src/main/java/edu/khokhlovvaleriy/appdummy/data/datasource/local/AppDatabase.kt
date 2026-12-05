@@ -9,7 +9,7 @@ import edu.khokhlovvaleriy.appdummy.data.model.Libro
 
 @Database(
     entities = [Libro::class],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

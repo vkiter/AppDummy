@@ -3,10 +3,13 @@ package edu.khokhlovvaleriy.appdummy.data.repository
 import edu.khokhlovvaleriy.appdummy.data.datasource.local.LocalDataSource
 import edu.khokhlovvaleriy.appdummy.data.datasource.remote.RemoteDataSource
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import retrofit2.HttpException
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
 
 class LibrosRepository(
     private val localDataSource: LocalDataSource,
@@ -19,6 +22,8 @@ class LibrosRepository(
         localDataSource.observarPorTitulo(texto)
     fun observarPorId(id: String): Flow<Libro?> = localDataSource.observarPorId(id)
     fun observarAutores(): Flow<List<String>> = localDataSource.observarAutores()
+    fun observarUltimaSincronizacion(): Flow<Long?> =
+        localDataSource.observarUltimaSincronizacion()
 
     suspend fun toggleFavorito(id: String) = localDataSource.toggleFavorito(id)
     suspend fun toggleLeido(id: String) = localDataSource.toggleLeido(id)
@@ -35,6 +40,40 @@ class LibrosRepository(
 
     suspend fun buscarEnApiPorIsbn(isbn: String): Result<Libro?> =
         ejecutarPeticion { remoteDataSource.buscarPorIsbn(isbn) }
+
+    suspend fun sincronizarBiblioteca(forzar: Boolean = false): ResultadoSincronizacion {
+        val ahora = System.currentTimeMillis()
+        val limite = if (forzar) ahora + 1 else ahora - PERIODO_VALIDEZ.inWholeMilliseconds
+
+        val pendientes = localDataSource.obtenerCaducados(limite, MAXIMO_POR_SINCRONIZACION)
+        if (pendientes.isEmpty()) return ResultadoSincronizacion()
+
+        var actualizados = 0
+        var sinCambios = 0
+
+        for ((indice, libro) in pendientes.withIndex()) {
+            if (indice > 0) delay(PAUSA_ENTRE_PETICIONES)
+
+            val remoto = ejecutarPeticion { remoteDataSource.buscarPorIsbn(libro.isbn) }
+                .getOrElse { error ->
+                    return ResultadoSincronizacion(actualizados, sinCambios, error.message)
+                }
+
+            val instante = System.currentTimeMillis()
+            if (remoto == null) {
+                localDataSource.marcarComprobado(libro.id, instante)
+                sinCambios++
+            } else {
+                localDataSource.refrescarDesdeRed(
+                    id = libro.id,
+                    datos = remoto.copy(isbn = remoto.isbn.ifBlank { libro.isbn }),
+                    instante = instante
+                )
+                actualizados++
+            }
+        }
+        return ResultadoSincronizacion(actualizados, sinCambios)
+    }
 
     private suspend fun <T> ejecutarPeticion(bloque: suspend () -> T): Result<T> =
         try {
@@ -58,6 +97,10 @@ class LibrosRepository(
     }
 
     companion object {
+        private val PERIODO_VALIDEZ = 7.days
+        private const val MAXIMO_POR_SINCRONIZACION = 20
+        private val PAUSA_ENTRE_PETICIONES = 1_100.milliseconds
+
         private val librosEjemplo = listOf(
             Libro(
                 id = "ejemplo-1",

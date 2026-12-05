@@ -5,13 +5,11 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-
 @Entity(
     tableName = "libros",
-    indices = [Index(value = ["titulo"])]   // acelera la búsqueda por título
+    indices = [Index(value = ["titulo"])]
 )
 data class Libro(
-
     @PrimaryKey
     @ColumnInfo(name = "id")
     val id: String,
@@ -35,5 +33,8 @@ data class Libro(
     val esFavorito: Boolean = false,
 
     @ColumnInfo(name = "leido")
-    val leido: Boolean = false
+    val leido: Boolean = false,
+
+    @ColumnInfo(name = "actualizado_en")
+    val actualizadoEn: Long = 0L
 )

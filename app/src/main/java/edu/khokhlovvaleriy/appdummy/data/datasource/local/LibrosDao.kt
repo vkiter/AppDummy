@@ -11,14 +11,12 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface LibrosDao {
 
-
     @Query("SELECT * FROM libros ORDER BY titulo ASC")
     fun observarTodos(): Flow<List<Libro>>
 
     @Query("SELECT * FROM libros WHERE es_favorito = 1 ORDER BY titulo ASC")
     fun observarFavoritos(): Flow<List<Libro>>
 
-    // Búsqueda resuelta en SQL (Tema 6)
     @Query("SELECT * FROM libros WHERE titulo LIKE '%' || :texto || '%' ORDER BY titulo ASC")
     fun observarPorTitulo(texto: String): Flow<List<Libro>>
 
@@ -52,6 +50,7 @@ interface LibrosDao {
         isbn: String,
         cover: String?
     )
+
     @Transaction
     suspend fun upsertConservandoFavorito(libros: List<Libro>) {
         val resultados = insertarIgnorando(libros)
@@ -68,4 +67,37 @@ interface LibrosDao {
             }
         }
     }
+
+    @Query(
+        """
+        SELECT * FROM libros
+        WHERE isbn <> '' AND actualizado_en < :anteriorA
+        ORDER BY actualizado_en ASC
+        LIMIT :maximo
+        """
+    )
+    suspend fun obtenerCaducados(anteriorA: Long, maximo: Int): List<Libro>
+
+    @Query("SELECT MAX(actualizado_en) FROM libros")
+    fun observarUltimaSincronizacion(): Flow<Long?>
+
+    @Query("UPDATE libros SET actualizado_en = :instante WHERE id = :id")
+    suspend fun marcarComprobado(id: String, instante: Long)
+
+    @Query(
+        """
+        UPDATE libros SET titulo = :titulo, autor = :autor, year = :year,
+            isbn = :isbn, cover = :cover, actualizado_en = :instante
+        WHERE id = :id
+        """
+    )
+    suspend fun refrescarDesdeRed(
+        id: String,
+        titulo: String,
+        autor: String,
+        year: Int?,
+        isbn: String,
+        cover: String?,
+        instante: Long
+    )
 }
