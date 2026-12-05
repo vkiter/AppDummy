@@ -5,53 +5,45 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import edu.khokhlovvaleriy.appdummy.AppDummyApplication
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
 import edu.khokhlovvaleriy.appdummy.data.repository.LibrosRepository
 import edu.khokhlovvaleriy.appdummy.screens.listado.LibrosUiState
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-// ─── screens/favoritos/FavoritosViewModel.kt ───
-// Reutiliza LibrosUiState (Cargando / Exito / Error) con la lista de favoritos.
 class FavoritosViewModel(
     private val repository: LibrosRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<LibrosUiState>(LibrosUiState.Cargando)
-    val uiState: StateFlow<LibrosUiState> = _uiState.asStateFlow()
+    val uiState: StateFlow<LibrosUiState> = repository.observarFavoritos()
+        .map<List<Libro>, LibrosUiState> { libros -> LibrosUiState.Exito(libros) }
+        .catch { error -> emit(LibrosUiState.Error(error.message ?: "Error al leer los favoritos")) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = LibrosUiState.Cargando
+        )
 
-    init {
-        cargarFavoritos()
+    fun quitarFavorito(libro: Libro) {
+        viewModelScope.launch { repository.toggleFavorito(libro.id) }
     }
 
-    fun cargarFavoritos() {
-        viewModelScope.launch {
-            _uiState.value = LibrosUiState.Cargando
-            try {
-                repository.getLibros()   // primera carga (latencia simulada)
-            } catch (e: Exception) {
-                _uiState.value = LibrosUiState.Error(
-                    e.message ?: "Error desconocido al cargar los favoritos"
-                )
-                return@launch
-            }
-            // A partir de aquí, cualquier cambio en el repositorio actualiza la lista
-            repository.libros.collect { libros ->
-                _uiState.value = LibrosUiState.Exito(libros.filter { it.esFavorito })
-            }
-        }
+    fun toggleLeido(libro: Libro) {
+        viewModelScope.launch { repository.toggleLeido(libro.id) }
     }
-
-    fun quitarFavorito(libro: Libro) = repository.toggleFavorito(libro.id)
-
-    fun toggleLeido(libro: Libro) = repository.toggleLeido(libro.id)
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                FavoritosViewModel(LibrosRepository.instancia)
+                val app = checkNotNull(
+                    this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                ) as AppDummyApplication
+                FavoritosViewModel(app.container.librosRepository)
             }
         }
     }

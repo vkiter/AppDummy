@@ -5,100 +5,85 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import edu.khokhlovvaleriy.appdummy.AppDummyApplication
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
 import edu.khokhlovvaleriy.appdummy.data.repository.LibrosRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
+import kotlin.time.Duration.Companion.milliseconds
 
 sealed class LibrosEvento {
     data class MostrarSnackbar(val mensaje: String) : LibrosEvento()
 }
 
-
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class LibrosViewModel(
     private val repository: LibrosRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<LibrosUiState>(LibrosUiState.Cargando)
-    val uiState: StateFlow<LibrosUiState> = _uiState.asStateFlow()
-
     private val _busqueda = MutableStateFlow("")
     val busqueda: StateFlow<String> = _busqueda.asStateFlow()
-
-    private val _autores = MutableStateFlow(listOf("Todos"))
-    val autores: StateFlow<List<String>> = _autores.asStateFlow()
 
     private val _autorSeleccionado = MutableStateFlow("Todos")
     val autorSeleccionado: StateFlow<String> = _autorSeleccionado.asStateFlow()
 
+    val autores: StateFlow<List<String>> = repository.observarAutores()
+        .map { listOf("Todos") + it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), listOf("Todos"))
 
     private val _eventos = MutableSharedFlow<LibrosEvento>(replay = 0, extraBufferCapacity = 1)
     val eventos: SharedFlow<LibrosEvento> = _eventos.asSharedFlow()
 
-
-    private var todosLosLibros: List<Libro> = emptyList()
+    val uiState: StateFlow<LibrosUiState> = combine<List<Libro>, String, LibrosUiState>(
+        _busqueda
+            .debounce(300.milliseconds)
+            .distinctUntilChanged()
+            .flatMapLatest { texto ->
+                if (texto.isBlank()) repository.observarLibros()
+                else repository.observarPorTitulo(texto.trim())
+            },
+        _autorSeleccionado
+    ) { libros, autor ->
+        val filtrados = if (autor == "Todos") libros else libros.filter { it.autor == autor }
+        LibrosUiState.Exito(filtrados)
+    }
+        .catch { error -> emit(LibrosUiState.Error(error.message ?: "Error al leer la base de datos")) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = LibrosUiState.Cargando
+        )
 
     init {
-        cargarLibros()
-        observarCambios()
-    }
-
-    fun cargarLibros() {
-        viewModelScope.launch {
-            _uiState.value = LibrosUiState.Cargando
-            try {
-                todosLosLibros = repository.getLibros()
-                _autores.value = listOf("Todos") + repository.getAutores()
-                aplicarFiltros()
-            } catch (e: Exception) {
-                _uiState.value = LibrosUiState.Error(
-                    e.message ?: "Error desconocido al cargar los libros"
-                )
-            }
-        }
-    }
-
-    private fun observarCambios() {
-        viewModelScope.launch {
-            repository.libros.collect { libros ->
-                if (_uiState.value is LibrosUiState.Exito) {
-                    todosLosLibros = libros
-                    aplicarFiltros()
-                }
-            }
-        }
-    }
-
-    private fun aplicarFiltros() {
-        val texto = _busqueda.value
-        val autor = _autorSeleccionado.value
-        val filtrados = todosLosLibros.filter { libro ->
-            val coincideBusqueda = texto.isBlank() || libro.titulo.contains(texto, ignoreCase = true)
-            val coincideAutor = autor == "Todos" || libro.autor == autor
-            coincideBusqueda && coincideAutor
-        }
-        _uiState.value = LibrosUiState.Exito(filtrados)
+        viewModelScope.launch { repository.insertarEjemplos() }
     }
 
     fun actualizarBusqueda(texto: String) {
         _busqueda.value = texto
-        if (_uiState.value is LibrosUiState.Exito) aplicarFiltros()
     }
 
     fun actualizarAutorSeleccionado(autor: String) {
         _autorSeleccionado.value = autor
-        if (_uiState.value is LibrosUiState.Exito) aplicarFiltros()
     }
 
     fun toggleFavorito(libro: Libro) {
-        repository.toggleFavorito(libro.id)
         viewModelScope.launch {
+            repository.toggleFavorito(libro.id)
             _eventos.emit(
                 LibrosEvento.MostrarSnackbar(
                     if (libro.esFavorito) "\"${libro.titulo}\" eliminado de favoritos"
@@ -109,8 +94,8 @@ class LibrosViewModel(
     }
 
     fun toggleLeido(libro: Libro) {
-        repository.toggleLeido(libro.id)
         viewModelScope.launch {
+            repository.toggleLeido(libro.id)
             _eventos.emit(
                 LibrosEvento.MostrarSnackbar(
                     if (libro.leido) "\"${libro.titulo}\" marcado como no leído"
@@ -121,10 +106,12 @@ class LibrosViewModel(
     }
 
     companion object {
-        // Factory: el ViewModel no se crea dentro del composable
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                LibrosViewModel(LibrosRepository.instancia)
+                val app = checkNotNull(
+                    this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                ) as AppDummyApplication
+                LibrosViewModel(repository = app.container.librosRepository)
             }
         }
     }

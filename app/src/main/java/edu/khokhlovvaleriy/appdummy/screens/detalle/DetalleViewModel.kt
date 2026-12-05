@@ -8,43 +8,40 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.toRoute
+import edu.khokhlovvaleriy.appdummy.AppDummyApplication
 import edu.khokhlovvaleriy.appdummy.data.repository.LibrosRepository
 import edu.khokhlovvaleriy.appdummy.navegacion.Detalle
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
-// ─── screens/detalle/DetalleViewModel.kt ───
 class DetalleViewModel(
     savedStateHandle: SavedStateHandle,
-    private val repository: LibrosRepository
+    repository: LibrosRepository
 ) : ViewModel() {
 
-    // Navigation guarda los argumentos de la ruta Detalle(id) en el SavedStateHandle
-    private val libroId: Int = savedStateHandle.toRoute<Detalle>().id
+    private val libroId: String = savedStateHandle.toRoute<Detalle>().id
 
-    private val _uiState = MutableStateFlow<DetalleUiState>(DetalleUiState.Cargando)
-    val uiState: StateFlow<DetalleUiState> = _uiState.asStateFlow()
-
-    init {
-        cargarDetalle()
-    }
-
-    private fun cargarDetalle() {
-        viewModelScope.launch {
-            val libro = repository.getLibroPorId(libroId)
-            _uiState.value = if (libro != null) DetalleUiState.Exito(libro)
-            else DetalleUiState.NoEncontrado
+    val uiState: StateFlow<DetalleUiState> = repository.observarPorId(libroId)
+        .map { libro ->
+            if (libro != null) DetalleUiState.Exito(libro) else DetalleUiState.NoEncontrado
         }
-    }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = DetalleUiState.Cargando
+        )
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
+                val app = checkNotNull(
+                    this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                ) as AppDummyApplication
                 DetalleViewModel(
                     savedStateHandle = createSavedStateHandle(),
-                    repository = LibrosRepository.instancia
+                    repository = app.container.librosRepository
                 )
             }
         }

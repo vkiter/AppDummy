@@ -5,12 +5,8 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.util.Date
 
-// ─── data/datasource/local/Converters.kt ───
-// Room solo sabe guardar tipos simples (números, texto...).
-// Un @TypeConverter le enseña a guardar otros tipos convirtiéndolos.
 class Converters {
 
-    // List<String> ↔ String (se guarda como texto JSON)
     @TypeConverter
     fun listaAJson(valor: List<String>): String = Gson().toJson(valor)
 
@@ -20,7 +16,6 @@ class Converters {
         return Gson().fromJson(valor, tipo)
     }
 
-    // Date ↔ Long (milisegundos)
     @TypeConverter
     fun fechaALong(fecha: Date?): Long? = fecha?.time
 

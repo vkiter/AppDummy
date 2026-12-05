@@ -21,11 +21,10 @@ import edu.khokhlovvaleriy.appdummy.screens.ItemLibro
 import edu.khokhlovvaleriy.appdummy.screens.compartirLibro
 import edu.khokhlovvaleriy.appdummy.screens.listado.LibrosUiState
 
-// ─── screens/favoritos/PantallaFavoritos.kt ───
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaFavoritos(
-    onNavegaADetalle: (Int) -> Unit,
+    onNavegaADetalle: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: FavoritosViewModel = viewModel(factory = FavoritosViewModel.Factory)
 ) {
@@ -48,7 +47,6 @@ fun PantallaFavoritos(
 
                 is LibrosUiState.Exito -> {
                     if (estado.libros.isEmpty()) {
-                        // Estado vacío (R18)
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -95,19 +93,14 @@ fun PantallaFavoritos(
                     }
                 }
 
-                is LibrosUiState.Error -> {
-                    Column(
+                is LibrosUiState.Error ->
+                    Text(
+                        text = estado.mensaje,
+                        color = MaterialTheme.colorScheme.error,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(estado.mensaje, color = MaterialTheme.colorScheme.error)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = viewModel::cargarFavoritos) { Text("Reintentar") }
-                    }
-                }
+                            .align(Alignment.Center)
+                            .padding(32.dp)
+                    )
             }
         }
     }

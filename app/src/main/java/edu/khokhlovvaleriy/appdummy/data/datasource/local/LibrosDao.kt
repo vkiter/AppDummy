@@ -8,12 +8,9 @@ import androidx.room.Transaction
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
 import kotlinx.coroutines.flow.Flow
 
-// ─── data/datasource/local/LibrosDao.kt ───
 @Dao
 interface LibrosDao {
 
-    // ─── Lecturas reactivas: devuelven Flow y NO llevan suspend ───
-    // Room vuelve a emitir la lista cada vez que cambia la tabla.
 
     @Query("SELECT * FROM libros ORDER BY titulo ASC")
     fun observarTodos(): Flow<List<Libro>>
@@ -31,9 +28,6 @@ interface LibrosDao {
     @Query("SELECT DISTINCT autor FROM libros ORDER BY autor ASC")
     fun observarAutores(): Flow<List<String>>
 
-    // ─── Escrituras: siempre suspend ───
-
-    // IGNORE: si el id ya existe, no hace nada y devuelve -1 para esa fila
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertarIgnorando(libros: List<Libro>): List<Long>
 
@@ -43,7 +37,6 @@ interface LibrosDao {
     @Query("UPDATE libros SET leido = NOT leido WHERE id = :id")
     suspend fun toggleLeido(id: String)
 
-    // Actualiza solo los datos que vienen de la API: NO toca es_favorito ni leido
     @Query(
         """
         UPDATE libros SET titulo = :titulo, autor = :autor, year = :year,
@@ -59,10 +52,6 @@ interface LibrosDao {
         isbn: String,
         cover: String?
     )
-
-    // Inserta los libros nuevos y, en los que ya existen, actualiza sus datos
-    // conservando la marca de favorito y de leído del usuario.
-    // @Transaction: todo se hace de golpe o no se hace nada.
     @Transaction
     suspend fun upsertConservandoFavorito(libros: List<Libro>) {
         val resultados = insertarIgnorando(libros)

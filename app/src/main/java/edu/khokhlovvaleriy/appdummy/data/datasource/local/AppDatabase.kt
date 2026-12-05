@@ -7,24 +7,20 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
 
-// ─── data/datasource/local/AppDatabase.kt ───
 @Database(
     entities = [Libro::class],
     version = 1,
-    exportSchema = true     // guarda el esquema en app/schemas
+    exportSchema = true
 )
-@TypeConverters(Converters::class)   // registra los converters
+@TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
 
-    // Room genera la implementación al compilar
     abstract fun libroDao(): LibrosDao
 
     companion object {
-        // @Volatile: todos los hilos ven siempre el valor actualizado
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
-        // Instancia única (singleton) de la base de datos
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -32,7 +28,6 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "appdummy_database"
                 )
-                    // Si cambia la versión, borra las tablas y las crea de nuevo
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

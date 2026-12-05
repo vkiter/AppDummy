@@ -2,27 +2,17 @@ package edu.khokhlovvaleriy.appdummy.screens
 
 import android.content.Context
 import android.content.Intent
-import android.util.Patterns
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
-import edu.khokhlovvaleriy.appdummy.R
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
 import edu.khokhlovvaleriy.appdummy.ui.theme.AppDummyTheme
 
-// ─── screens/ItemLibro.kt ───
-// Tarjeta de un libro. La usan el Listado y Favoritos.
 @Composable
 fun ItemLibro(
     libro: Libro,
@@ -38,32 +28,18 @@ fun ItemLibro(
                 .fillMaxWidth()
                 .padding(8.dp)
         ) {
-            Text(libro.titulo, style = MaterialTheme.typography.titleSmall)
+            Text(libro.titulo, style = MaterialTheme.typography.titleSmall, maxLines = 2)
 
-            if (Patterns.WEB_URL.matcher(libro.cover).matches())
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(libro.cover)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = "Portada de ${libro.titulo}",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .width(200.dp)
-                        .align(Alignment.CenterHorizontally)
-                )
-            else // Si no es una URL válida, se muestra una imagen por defecto
-                AsyncImage(
-                    model = R.drawable.nocover,
-                    contentDescription = "Portada de ${libro.titulo}",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .width(200.dp)
-                        .align(Alignment.CenterHorizontally)
-                )
+            Spacer(modifier = Modifier.height(4.dp))
+            CaratulaLibro(
+                coverUrl = libro.cover,
+                titulo = libro.titulo,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "${libro.autor} • ${libro.year}",
+                text = "${libro.autor} • ${libro.year ?: "s. f."}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -99,7 +75,6 @@ fun ItemLibro(
     }
 }
 
-// Intent implícito ACTION_SEND (Tema 1D). Lo usan el Listado y Favoritos.
 fun compartirLibro(context: Context, libro: Libro) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
@@ -113,7 +88,7 @@ fun compartirLibro(context: Context, libro: Libro) {
 fun ItemLibroPreview() {
     AppDummyTheme {
         ItemLibro(
-            libro = Libro(1, "Proyecto Hail Mary", "Andy Weir", 2021, esFavorito = true),
+            libro = Libro(id = "1", titulo = "Proyecto Hail Mary", autor = "Andy Weir", year = 2021),
             onClick = { },
             onToggleLeido = { },
             onToggleFavorito = { },

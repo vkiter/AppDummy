@@ -1,74 +1,84 @@
 package edu.khokhlovvaleriy.appdummy.data.repository
 
+import edu.khokhlovvaleriy.appdummy.data.datasource.local.LocalDataSource
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.Flow
 
+// ─── data/repository/LibrosRepository.kt ───
+// Room es la única fuente de verdad: la UI siempre lee de Room.
+class LibrosRepository(
+    private val localDataSource: LocalDataSource
+) {
 
-class LibrosRepository {
+    // ─── Lectura local (la UI siempre observa Room) ───
+    fun observarLibros(): Flow<List<Libro>> = localDataSource.observarTodos()
+    fun observarFavoritos(): Flow<List<Libro>> = localDataSource.observarFavoritos()
+    fun observarPorTitulo(texto: String): Flow<List<Libro>> =
+        localDataSource.observarPorTitulo(texto)
+    fun observarPorId(id: String): Flow<Libro?> = localDataSource.observarPorId(id)
+    fun observarAutores(): Flow<List<String>> = localDataSource.observarAutores()
 
+    // ─── Escritura local ───
+    suspend fun toggleFavorito(id: String) = localDataSource.toggleFavorito(id)
+    suspend fun toggleLeido(id: String) = localDataSource.toggleLeido(id)
 
-    private val _libros = MutableStateFlow(
-        listOf(
+    // Si el libro ya estaba guardado, conserva su favorito y su leído
+    suspend fun guardarLibro(libro: Libro) =
+        localDataSource.upsertConservandoFavorito(listOf(libro))
+
+    // Carga los libros de ejemplo la primera vez (los que ya existen se ignoran)
+    suspend fun insertarEjemplos() {
+        localDataSource.insertarIgnorando(librosEjemplo)
+    }
+
+    companion object {
+        // Libros de ejemplo que se cargan la primera vez
+        private val librosEjemplo = listOf(
             Libro(
-                id = 1,
+                id = "ejemplo-1",
                 titulo = "Proyecto Hail Mary",
                 autor = "Andy Weir",
                 year = 2021,
                 isbn = "9788418037016",
-                cover = "https://covers.openlibrary.org/b/isbn/9788418037016-L.jpg",
-                esFavorito = true,
-                leido = false
+                cover = "https://covers.openlibrary.org/b/isbn/9788418037016-L.jpg?default=false",
+                esFavorito = true
             ),
             Libro(
-                id = 2,
+                id = "ejemplo-2",
                 titulo = "Juego de tronos",
                 autor = "George R.R. Martin",
                 year = 1996,
                 isbn = "9780307951182",
-                cover = "https://covers.openlibrary.org/b/isbn/9780307951182-L.jpg",
+                cover = "https://covers.openlibrary.org/b/isbn/9780307951182-L.jpg?default=false",
                 esFavorito = true,
                 leido = true
             ),
-            Libro(3, "Festín de cuervos", "George R.R. Martin", 2005, "9780307951212"),
-            Libro(4, "Cementerio de Animales", "Stephen King", 1983, "9788401499845", leido = true),
-            Libro(5, "El juego de Ender", "Orson Scott Card", 1985, "9788498720068", leido = true)
+            Libro(
+                id = "ejemplo-3",
+                titulo = "Festín de cuervos",
+                autor = "George R.R. Martin",
+                year = 2005,
+                isbn = "9780307951212",
+                cover = "https://covers.openlibrary.org/b/isbn/9780307951212-L.jpg?default=false"
+            ),
+            Libro(
+                id = "ejemplo-4",
+                titulo = "Cementerio de animales",
+                autor = "Stephen King",
+                year = 1983,
+                isbn = "9788401499845",
+                cover = "https://covers.openlibrary.org/b/isbn/9788401499845-L.jpg?default=false",
+                leido = true
+            ),
+            Libro(
+                id = "ejemplo-5",
+                titulo = "El juego de Ender",
+                autor = "Orson Scott Card",
+                year = 1985,
+                isbn = "9788498720068",
+                cover = "https://covers.openlibrary.org/b/isbn/9788498720068-L.jpg?default=false",
+                leido = true
+            )
         )
-    )
-    val libros: StateFlow<List<Libro>> = _libros.asStateFlow()
-
-
-    suspend fun getLibros(): List<Libro> {
-        delay(800)   // simula la latencia de red
-        return _libros.value
-    }
-
-    suspend fun getAutores(): List<String> {
-        delay(300)
-        return _libros.value.map { it.autor }.distinct().sorted()
-    }
-
-    suspend fun getLibroPorId(id: Int): Libro? {
-        delay(300)
-        return _libros.value.find { it.id == id }
-    }
-
-    fun toggleFavorito(id: Int) {
-        _libros.update { lista ->
-            lista.map { if (it.id == id) it.copy(esFavorito = !it.esFavorito) else it }
-        }
-    }
-
-    fun toggleLeido(id: Int) {
-        _libros.update { lista ->
-            lista.map { if (it.id == id) it.copy(leido = !it.leido) else it }
-        }
-    }
-
-    companion object {
-        val instancia = LibrosRepository()
     }
 }

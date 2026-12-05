@@ -22,28 +22,23 @@ import edu.khokhlovvaleriy.appdummy.screens.ItemLibro
 import edu.khokhlovvaleriy.appdummy.screens.compartirLibro
 import kotlinx.coroutines.launch
 
-// ─── screens/listado/PantallaListado.kt ───
-// No recibe el NavController: solo callbacks de navegación.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaListado(
-    onNavegaADetalle: (Int) -> Unit,
+    onNavegaADetalle: (String) -> Unit,
     onAbrirPermisos: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibrosViewModel = viewModel(factory = LibrosViewModel.Factory)
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
-    // Posición del scroll de la rejilla (se conserva al cambiar de pestaña)
     val estadoGrid = rememberLazyGridState()
 
-    // collectAsStateWithLifecycle: activo en primer plano, pausado en segundo plano
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val busqueda by viewModel.busqueda.collectAsStateWithLifecycle()
     val autores by viewModel.autores.collectAsStateWithLifecycle()
     val autorSeleccionado by viewModel.autorSeleccionado.collectAsStateWithLifecycle()
 
-    // Eventos de un solo disparo (Snackbar). LaunchedEffect(Unit): se lanza al montar.
     LaunchedEffect(Unit) {
         viewModel.eventos.collect { evento ->
             when (evento) {
@@ -61,7 +56,6 @@ fun PantallaListado(
             TopAppBar(
                 title = { Text("AppDummy") },
                 actions = {
-                    // R19: acceso a la pantalla de permisos
                     IconButton(onClick = onAbrirPermisos) {
                         Icon(Icons.Default.CameraAlt, contentDescription = "Permisos de cámara")
                     }
@@ -71,14 +65,13 @@ fun PantallaListado(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         Column(modifier = Modifier.padding(paddingValues)) {
-            // Barra de búsqueda
             OutlinedTextField(
                 value = busqueda,
                 onValueChange = viewModel::actualizarBusqueda,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("Buscar libros...") },
+                placeholder = { Text("Buscar en mi biblioteca...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     AnimatedVisibility(visible = busqueda.isNotEmpty()) {
@@ -90,7 +83,6 @@ fun PantallaListado(
                 singleLine = true
             )
 
-            // Chips de autores
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -105,36 +97,27 @@ fun PantallaListado(
                 }
             }
 
-            // when exhaustivo sobre la sealed class
             when (val estado = uiState) {
-                is LibrosUiState.Cargando -> {
+                is LibrosUiState.Cargando ->
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
-                }
+
+                is LibrosUiState.Error ->
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(estado.mensaje, color = MaterialTheme.colorScheme.error)
+                    }
 
                 is LibrosUiState.Exito -> {
                     if (estado.libros.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    Icons.Default.SearchOff,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(64.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    "Sin resultados para \"$busqueda\"",
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-                            }
+                            Text("Sin resultados", style = MaterialTheme.typography.bodyLarge)
                         }
                     } else {
                         LazyVerticalGrid(
                             state = estadoGrid,
                             columns = GridCells.Fixed(2),
-                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            contentPadding = PaddingValues(8.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -148,27 +131,6 @@ fun PantallaListado(
                                 )
                             }
                         }
-                    }
-                }
-
-                is LibrosUiState.Error -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            Icons.Default.ErrorOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(text = estado.mensaje, color = MaterialTheme.colorScheme.error)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = viewModel::cargarLibros) { Text("Reintentar") }
                     }
                 }
             }

@@ -11,16 +11,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.compose.AsyncImage
-import edu.khokhlovvaleriy.appdummy.R
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
+import edu.khokhlovvaleriy.appdummy.screens.CaratulaLibro
 
-// ─── screens/detalle/PantallaDetalle.kt ───
-// El id del libro no llega como parámetro: el ViewModel lo lee del SavedStateHandle.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaDetalle(
@@ -36,7 +32,7 @@ fun PantallaDetalle(
             TopAppBar(
                 title = {
                     val titulo = (uiState as? DetalleUiState.Exito)?.libro?.titulo ?: "Detalle"
-                    Text(titulo)
+                    Text(titulo, maxLines = 1)
                 },
                 navigationIcon = {
                     IconButton(onClick = onVolver) {
@@ -92,19 +88,21 @@ private fun ContenidoDetalle(libro: Libro) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        AsyncImage(
-            model = if (libro.cover.isNotBlank()) libro.cover else R.drawable.nocover,
-            contentDescription = "Portada de ${libro.titulo}",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.height(240.dp)
+        CaratulaLibro(
+            coverUrl = libro.cover,
+            titulo = libro.titulo,
+            modifier = Modifier.width(160.dp)
         )
         Text(libro.titulo, style = MaterialTheme.typography.headlineMedium)
         Text(
-            "${libro.autor} • ${libro.year}",
+            "${libro.autor} • ${libro.year ?: "s. f."}",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text("ISBN: ${libro.isbn}", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "ISBN: ${libro.isbn.ifBlank { "desconocido" }}",
+            style = MaterialTheme.typography.bodyMedium
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AssistChip(
                 onClick = { },
