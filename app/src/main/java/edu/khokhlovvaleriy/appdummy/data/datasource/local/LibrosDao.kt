@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import edu.khokhlovvaleriy.appdummy.data.model.ConteoGrupo
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
 import kotlinx.coroutines.flow.Flow
 
@@ -100,4 +101,29 @@ interface LibrosDao {
         cover: String?,
         instante: Long
     )
+
+    @Query("SELECT COUNT(*) FROM libros")
+    fun contarLibros(): Flow<Int>
+
+    @Query(
+        """
+        SELECT ((year / 10) * 10) || 's' AS etiqueta, COUNT(*) AS total
+        FROM libros
+        WHERE year IS NOT NULL
+        GROUP BY year / 10
+        ORDER BY year / 10 ASC
+        """
+    )
+    fun contarPorDecada(): Flow<List<ConteoGrupo>>
+
+    @Query(
+        """
+        SELECT 'Leídos' AS etiqueta, COUNT(*) AS total FROM libros WHERE leido = 1
+        UNION ALL
+        SELECT 'Pendientes' AS etiqueta, COUNT(*) AS total FROM libros WHERE leido = 0
+        UNION ALL
+        SELECT 'Favoritos' AS etiqueta, COUNT(*) AS total FROM libros WHERE es_favorito = 1
+        """
+    )
+    fun contarPorEstado(): Flow<List<ConteoGrupo>>
 }
