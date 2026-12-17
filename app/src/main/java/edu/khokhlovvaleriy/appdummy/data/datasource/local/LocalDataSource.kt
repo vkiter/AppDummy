@@ -1,5 +1,6 @@
 package edu.khokhlovvaleriy.appdummy.data.datasource.local
 
+import edu.khokhlovvaleriy.appdummy.data.model.ConteoGrupo
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
 import kotlinx.coroutines.flow.Flow
 
@@ -10,6 +11,10 @@ class LocalDataSource(private val dao: LibrosDao) {
     fun observarPorTitulo(texto: String): Flow<List<Libro>> = dao.observarPorTitulo(texto)
     fun observarPorId(id: String): Flow<Libro?> = dao.observarPorId(id)
     fun observarAutores(): Flow<List<String>> = dao.observarAutores()
+
+    fun contarLibros(): Flow<Int> = dao.contarLibros()
+    fun contarPorDecada(): Flow<List<ConteoGrupo>> = dao.contarPorDecada()
+    fun contarPorEstado(): Flow<List<ConteoGrupo>> = dao.contarPorEstado()
 
     suspend fun insertarIgnorando(libros: List<Libro>) = dao.insertarIgnorando(libros)
     suspend fun upsertConservandoFavorito(libros: List<Libro>) =

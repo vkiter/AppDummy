@@ -2,6 +2,7 @@ package edu.khokhlovvaleriy.appdummy.data.repository
 
 import edu.khokhlovvaleriy.appdummy.data.datasource.local.LocalDataSource
 import edu.khokhlovvaleriy.appdummy.data.datasource.remote.RemoteDataSource
+import edu.khokhlovvaleriy.appdummy.data.model.ConteoGrupo
 import edu.khokhlovvaleriy.appdummy.data.model.Libro
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,10 @@ class LibrosRepository(
     fun observarAutores(): Flow<List<String>> = localDataSource.observarAutores()
     fun observarUltimaSincronizacion(): Flow<Long?> =
         localDataSource.observarUltimaSincronizacion()
+
+    fun observarTotalLibros(): Flow<Int> = localDataSource.contarLibros()
+    fun observarConteoPorDecada(): Flow<List<ConteoGrupo>> = localDataSource.contarPorDecada()
+    fun observarConteoPorEstado(): Flow<List<ConteoGrupo>> = localDataSource.contarPorEstado()
 
     suspend fun toggleFavorito(id: String) = localDataSource.toggleFavorito(id)
     suspend fun toggleLeido(id: String) = localDataSource.toggleLeido(id)
@@ -98,7 +103,9 @@ class LibrosRepository(
 
     companion object {
         private val PERIODO_VALIDEZ = 7.days
+
         private const val MAXIMO_POR_SINCRONIZACION = 20
+
         private val PAUSA_ENTRE_PETICIONES = 1_100.milliseconds
 
         private val librosEjemplo = listOf(
