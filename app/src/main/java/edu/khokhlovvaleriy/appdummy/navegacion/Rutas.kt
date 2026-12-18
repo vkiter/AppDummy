@@ -19,3 +19,6 @@ data object Permisos
 
 @Serializable
 data object NuevoLibro
+
+@Serializable
+data object Estadisticas

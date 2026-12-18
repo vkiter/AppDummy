@@ -17,6 +17,7 @@ import androidx.navigation.compose.rememberNavController
 import edu.khokhlovvaleriy.appdummy.screens.PantallaBienvenida
 import edu.khokhlovvaleriy.appdummy.screens.PantallaGestionPermisos
 import edu.khokhlovvaleriy.appdummy.screens.detalle.PantallaDetalle
+import edu.khokhlovvaleriy.appdummy.screens.estadisticas.PantallaEstadisticas
 import edu.khokhlovvaleriy.appdummy.screens.favoritos.PantallaFavoritos
 import edu.khokhlovvaleriy.appdummy.screens.listado.PantallaListado
 import edu.khokhlovvaleriy.appdummy.screens.nuevo.PantallaNuevoLibro
@@ -82,6 +83,10 @@ fun AppNavigation(
                 PantallaFavoritos(
                     onNavegaADetalle = { id -> navController.navigate(Detalle(id = id)) }
                 )
+            }
+
+            composable<Estadisticas> {
+                PantallaEstadisticas()
             }
 
             composable<Permisos> {
