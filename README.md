@@ -1,56 +1,40 @@
-# AppDummy v3 — G-APPDUMMY-V3
-Valeriy Khokhlov · NIA: 10154580
+# AppDummy · Reto final 1 — Reto E: Estadísticas con Canvas
 
-## Qué hace
-Biblioteca personal de libros. Los libros se guardan en una base de datos Room, se
-buscan en la API de Open Library (por título o por ISBN) con Retrofit2 y la app funciona
-sin conexión: siempre muestra lo guardado y sincroniza con la API cuando hay red.
+**Alumno:** Valeriy Khokhlov · **NIA:** 10154580 · **DPG de partida:** DPG3 (Room v2)
 
-## Arquitectura
-UI (Compose) ↔ ViewModel ↔ LibrosRepository ↔ LocalDataSource  ↔ Room (LibrosDao)
-↔ RemoteDataSource ↔ Retrofit (OpenLibraryApiService)
-- Libro: entidad de Room (tabla libros).
-- LibrosDao / AppDatabase: consultas SQL y base de datos (instancia única).
-- LocalDataSource: única clase que usa el DAO.
-- RemoteDataSource: única clase que usa Retrofit; convierte los DTO en Libro.
-- LibrosRepository: une las dos fuentes; la red devuelve Result y solo actualiza Room.
-- AppContainer: crea base de datos, fuentes, repositorio y observador de red (by lazy).
-- ObservadorConectividad: Flow<Boolean> con el estado de la red.
-- ViewModels: convierten los Flow de Room en StateFlow con stateIn.
+## Qué se ha añadido
+Pestaña *Estadísticas* en la barra inferior con un gráfico de barras dibujado con `Canvas`.
+Agrupa los libros por década de publicación o por estado (leídos, pendientes, favoritos).
+Un `FilterChip` cambia la agrupación con transición animada y las barras crecen al aparecer.
+No cambia el esquema de la base de datos: sigue en la versión 2, sin migración.
 
-## Dependencias añadidas
-| Librería | Para qué |
-|---|---|
-| Room (runtime, ktx, compiler con KSP) + plugin de Room | Base de datos local y esquema exportado |
-| Gson | TypeConverter y conversión del JSON de la API |
-| Retrofit + converter-gson | Llamadas a la API de Open Library |
-| OkHttp + logging-interceptor | Cliente HTTP, User-Agent, timeouts y log en Logcat |
+## Arquitectura por capas
+- **Datos:** `ConteoGrupo` (proyección). `LibrosDao` añade `contarLibros`, `contarPorDecada`
+  (`GROUP BY year / 10`) y `contarPorEstado` (`UNION ALL`), todas devuelven `Flow`.
+  `LocalDataSource` y `LibrosRepository` las exponen.
+- **Utilidades:** `calcularEscalaEjeY()` es una función pura con test (`EscalaEjeYTest`).
+- **UI:** `EstadisticasViewModel` (`flatMapLatest` + `combine` + `stateIn`),
+  `EstadisticasUiState`, `Agrupacion`, `GraficoBarras` y `PantallaEstadisticas`.
+- **Navegación:** ruta `@Serializable Estadisticas` y tercer elemento de la barra inferior.
+- El repositorio llega al ViewModel desde `AppContainer`; el ViewModel no recibe `Context`.
 
-## Permisos declarados
-| Permiso | Por qué es necesario |
-|---|---|
-| INTERNET | Consultar Open Library y descargar las portadas |
-| ACCESS_NETWORK_STATE | Saber si hay conexión para mostrar el banner |
-| CAMERA | Pantalla de permisos de la v1 |
+## Dependencias y permisos
+Ninguna dependencia ni permiso nuevo. Se usan Room, Compose Foundation (`Canvas`),
+Compose Animation y Material Icons Extended, que ya estaban en el proyecto.
 
-## Base de datos
-Una tabla, libros (id, titulo, autor, year, isbn, cover, es_favorito, leido, actualizado_en).
-Versión actual: 2. En la versión 2 se añadió la columna actualizado_en.
-Estrategia: fallbackToDestructiveMigration. Al cambiar de versión, Room borra las tablas y
-las crea de nuevo: se pierden los libros, favoritos y leídos guardados, y la app vuelve a
-cargar los 5 libros de ejemplo. Los esquemas 1.json y 2.json están en app/schemas.
+## Decisiones de diseño
+1. **El recuento lo hace SQLite.** El DAO devuelve solo unas filas con el total ya calculado,
+   en vez de cargar todos los libros y contarlos en Kotlin.
+2. **La agrupación viaja junto a sus datos.** El ViewModel empareja `agrupacion to datos`,
+   así nunca se pintan los datos de una agrupación con el chip de la otra.
+3. **`contentKey` en `AnimatedContent`.** La transición solo salta al cambiar de agrupación;
+   si llegan datos nuevos de la misma (al marcar un libro leído), solo se reanima el crecimiento.
 
-## Decisiones propias
-1. La primera vez se cargan 5 libros de ejemplo con insertarIgnorando: si ya existen no se
-   tocan, así no se pierden los favoritos al abrir la app otra vez.
-2. Los autores de los chips se leen de Room con un Flow, y el filtro por autor se combina
-   con la búsqueda SQL mediante combine en el ViewModel.
-3. Al guardar un libro se usa upsertConservandoFavorito: si el libro ya estaba en la
-   biblioteca, se actualizan sus datos sin perder el favorito ni el leído.
+## Alternativa descartada
+Usar una librería de gráficos (Vico o MPAndroidChart). La descarté porque el reto pide `Canvas`
+y dibujarlo a mano me deja controlar ejes, escala y animación.
 
 ## Limitaciones conocidas
-- Al cambiar de versión de la base de datos se pierden los datos; con más tiempo
-  escribiría una Migration que añadiera la columna sin borrar nada.
-- Cada sincronización revisa como máximo 20 libros, con una pausa de 1,1 s entre peticiones.
-- Los libros añadidos a mano sin ISBN nunca se sincronizan.
-- El filtro por autor se aplica en memoria; solo la búsqueda por título se hace en SQL.
+- Con muchas décadas las etiquetas del eje X se recortan con «…» porque no hay scroll horizontal.
+- Los libros sin año no aparecen en la agrupación por década.
+- Los textos de los estados («Leídos», «Pendientes»…) están en el SQL y no en `strings.xml`.
